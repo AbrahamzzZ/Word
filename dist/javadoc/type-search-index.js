@@ -1,0 +1,1 @@
+typeSearchIndex = [{"l":"All Classes and Interfaces","u":"allclasses-index.html"},{"p":"word","l":"barraTarea"},{"p":"word","l":"menu"},{"p":"word","l":"panelTexto"},{"p":"principal","l":"Principal"},{"p":"word","l":"VtnContenedora"}];updateSearchResults();
