@@ -1,0 +1,19 @@
+# Maven
+target/
+
+# Artefactos del antiguo proyecto NetBeans/Ant
+build/
+dist/
+nbproject/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+nb-configuration.xml
+nbactions.xml
+
+*.class
