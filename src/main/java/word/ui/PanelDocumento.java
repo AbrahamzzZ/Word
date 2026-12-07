@@ -91,11 +91,12 @@ final class PanelDocumento extends JPanel {
         editor.setEditorKit(kitConZoom);
         editor.setFont(new Font("Calibri", Font.PLAIN, 14));
         corrector = new CorrectorOrtografico(editor, this::ejecutarComoUnaEdicion);
+        AjusteDeImagenes.instalar(editor, kitConZoom::getZoom, this::ejecutarComoUnaEdicion);
+        VinculosEnEditor.instalar(editor);
 
         JScrollPane scroll = new JScrollPane(panelHoja);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        // Ctrl + rueda hace zoom; sin Ctrl, la rueda se reenvía al scroll como siempre.
         editor.addMouseWheelListener(e -> {
             if (e.isControlDown()) {
                 cambiarZoom(zoom - e.getWheelRotation() * PASO_ZOOM);
@@ -156,6 +157,7 @@ final class PanelDocumento extends JPanel {
         doc.addDocumentListener(oyenteCambios);
         doc.addUndoableEditListener(oyenteDeshacer);
         editor.setCaretPosition(0);
+        panelHoja.actualizar(); // el documento nuevo puede tener otro tamaño de hoja
 
         archivo = archivoNuevo;
         historial.discardAllEdits();
@@ -239,12 +241,24 @@ final class PanelDocumento extends JPanel {
         alCambiar.accept(this);
     }
 
-    /**
-     * Al imprimir se usa el tamaño real (100%), aunque la hoja no entre en la
-     * ventana; con {@code false} se vuelve a ajustar al ancho.
-     */
-    void prepararImpresion(boolean imprimiendo) {
-        panelHoja.setAjustarAlAncho(!imprimiendo);
+
+    /** Cambia el tamaño de hoja, la orientación o los márgenes del documento. */
+    void setDisenoPagina(word.documento.DisenoPagina nuevo) {
+        if (nuevo.equals(word.documento.DisenoPagina.de(documento()))) {
+            return;
+        }
+        nuevo.aplicarA(documento());
+        marcarModificado(true);
+        panelHoja.actualizar();
+    }
+    /** Cambia el encabezado y pie de página del documento y lo da por modificado. */
+    void setEncabezadoPie(word.documento.EncabezadoPie nuevo) {
+        if (nuevo.equals(word.documento.EncabezadoPie.de(documento()))) {
+            return;
+        }
+        nuevo.aplicarA(documento());
+        marcarModificado(true);
+        panelHoja.repaint();
     }
 
     /** La hoja pide dibujar el texto con otra escala (por el zoom o el ancho de la ventana). */
