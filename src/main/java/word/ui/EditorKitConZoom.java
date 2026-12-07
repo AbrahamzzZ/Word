@@ -27,9 +27,27 @@ final class EditorKitConZoom extends StyledEditorKit {
         this.zoom = zoom;
     }
 
+    float getZoom() {
+        return zoom;
+    }
+
     @Override
     public ViewFactory getViewFactory() {
         return fabrica;
+    }
+
+    /**
+     * Lo que se escribe justo después de un vínculo no forma parte de él (ni
+     * lleva su azul subrayado), como en Word.
+     */
+    @Override
+    protected void createInputAttributes(Element elemento, javax.swing.text.MutableAttributeSet atributos) {
+        super.createInputAttributes(elemento, atributos);
+        if (word.documento.Vinculos.direccion(atributos) != null) {
+            atributos.removeAttribute(word.documento.Vinculos.ATRIBUTO);
+            atributos.removeAttribute(StyleConstants.Underline);
+            atributos.removeAttribute(StyleConstants.Foreground);
+        }
     }
 
     /** Igual que la fábrica de {@link StyledEditorKit}, pero con {@link VistaTexto} para el texto. */
@@ -38,7 +56,7 @@ final class EditorKitConZoom extends StyledEditorKit {
         public View create(Element elemento) {
             String tipo = elemento.getName();
             if (AbstractDocument.ParagraphElementName.equals(tipo)) {
-                return new VistasPaginadas.Parrafo(elemento);
+                return new VistasPaginadas.Parrafo(elemento, () -> zoom);
             }
             if (AbstractDocument.SectionElementName.equals(tipo)) {
                 return new VistasPaginadas.Seccion(elemento);
@@ -59,9 +77,20 @@ final class EditorKitConZoom extends StyledEditorKit {
             super(elemento);
         }
 
+        /** Se usa el ícono actual de los atributos: cambia al ajustar el tamaño de la imagen. */
         @Override
         public float getPreferredSpan(int eje) {
-            return super.getPreferredSpan(eje) * zoom;
+            javax.swing.Icon icono = StyleConstants.getIcon(getAttributes());
+            if (icono == null) {
+                return super.getPreferredSpan(eje) * zoom;
+            }
+            return (eje == View.X_AXIS ? icono.getIconWidth() : icono.getIconHeight()) * zoom;
+        }
+
+        @Override
+        public void changedUpdate(javax.swing.event.DocumentEvent e, java.awt.Shape a, ViewFactory f) {
+            super.changedUpdate(e, a, f);
+            preferenceChanged(null, true, true); // la imagen pudo cambiar de tamaño
         }
 
         @Override
@@ -86,8 +115,64 @@ final class EditorKitConZoom extends StyledEditorKit {
         private Font escalada;
         private float zoomDeEscalada;
 
+        /** Dónde empezaba el elemento cuando Swing calculó los cortes de línea (-1: todavía no). */
+        private int inicioDeCortes = -1;
+
         VistaTexto(Element elemento) {
             super(elemento);
+        }
+
+        /**
+         * Swing guarda dónde se pueden cortar las líneas con posiciones
+         * absolutas del documento y no las actualiza cuando se escribe antes
+         * del párrafo: al volver a acomodar las líneas (por ejemplo, después
+         * de insertar la tabla de contenido arriba) cortaba palabras por la
+         * mitad. Si el texto se corrió, se descartan esos cortes.
+         */
+        private void revisarCortes() {
+            int inicio = getElement().getStartOffset();
+            if (inicioDeCortes != inicio) {
+                if (inicioDeCortes >= 0) {
+                    // insertUpdate de GlyphView borra los cortes guardados (no usa sus argumentos).
+                    super.insertUpdate(null, null, null);
+                }
+                inicioDeCortes = inicio;
+            }
+        }
+
+        @Override
+        public int getBreakWeight(int eje, float pos, float largo) {
+            revisarCortes();
+            return super.getBreakWeight(eje, pos, largo);
+        }
+
+        @Override
+        public View breakView(int eje, int p0, float pos, float largo) {
+            revisarCortes();
+            return super.breakView(eje, p0, pos, largo);
+        }
+
+        @Override
+        public float getMinimumSpan(int eje) {
+            revisarCortes();
+            return super.getMinimumSpan(eje);
+        }
+
+        /**
+         * El carácter de salto de página no tiene dibujo propio (algunas
+         * fuentes muestran una flechita): se mide y se dibuja como un espacio.
+         * El salto se ve como la línea "Salto de página" del párrafo.
+         */
+        @Override
+        public javax.swing.text.Segment getText(int p0, int p1) {
+            javax.swing.text.Segment texto = super.getText(p0, p1);
+            for (int i = texto.offset; i < texto.offset + texto.count; i++) {
+                if (texto.array[i] == word.documento.SaltoDePagina.CARACTER) {
+                    char[] copia = texto.toString().replace(word.documento.SaltoDePagina.CARACTER, ' ').toCharArray();
+                    return new javax.swing.text.Segment(copia, 0, copia.length);
+                }
+            }
+            return texto;
         }
 
         @Override

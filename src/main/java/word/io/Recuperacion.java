@@ -33,7 +33,7 @@ import word.documento.EdicionTexto;
  * libre, es de una sesión que terminó mal y sus copias se pueden recuperar.
  * Así, dos ventanas del programa abiertas a la vez no se confunden.
  * <p>
- * Por cada documento se guarda la copia (.rtf, o .docx si tiene imágenes) y
+ * Por cada documento se guarda la copia (.rtf, o .docx si tiene algo que el RTF no guarda) y
  * un .properties con el nombre y la ruta del archivo original.
  */
 public final class Recuperacion implements AutoCloseable {
@@ -79,7 +79,7 @@ public final class Recuperacion implements AutoCloseable {
 
     /** Guarda (o reemplaza) la copia de un documento. */
     public void guardar(String id, StyledDocument doc, Path original, String nombre) throws IOException {
-        Formato formato = EdicionTexto.contieneImagenes(doc) ? Formato.DOCX : Formato.RTF;
+        Formato formato = EdicionTexto.perdidasFueraDeDocx(doc).isEmpty() ? Formato.RTF : Formato.DOCX;
         Path copia = sesion.resolve(id + "." + formato.extension());
         ServicioArchivos.guardar(doc, copia);
         for (Formato otro : new Formato[] {Formato.DOCX, Formato.RTF}) {

@@ -58,6 +58,59 @@ public final class Imagenes {
         return imagen;
     }
 
+    /**
+     * Imagen dibujada a un tamaño distinto del original. Guarda el original,
+     * así se puede agrandar o achicar varias veces sin perder calidad.
+     */
+    public static final class Escalada implements Icon {
+        private final BufferedImage original;
+        private final int ancho;
+        private final int alto;
+
+        public Escalada(BufferedImage original, int ancho, int alto) {
+            this.original = original;
+            this.ancho = Math.max(1, ancho);
+            this.alto = Math.max(1, alto);
+        }
+
+        @Override
+        public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                g2.drawImage(original, x, y, ancho, alto, null);
+            } finally {
+                g2.dispose();
+            }
+        }
+
+        @Override
+        public int getIconWidth() {
+            return ancho;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return alto;
+        }
+    }
+
+    /** La imagen de un ícono a su resolución original (sin la reducción con que se muestra). */
+    public static BufferedImage original(Icon icono) {
+        if (icono instanceof Escalada e) {
+            return e.original;
+        }
+        if (icono instanceof ImageIcon i && i.getImage() instanceof BufferedImage b) {
+            return b;
+        }
+        return aImagen(icono);
+    }
+
+    /** La misma imagen con otro tamaño en pantalla (en píxeles), sin perder la original. */
+    public static Icon conTamanio(Icon icono, int ancho, int alto) {
+        return new Escalada(original(icono), ancho, alto);
+    }
+
     static BufferedImage ajustarAncho(BufferedImage imagen, int anchoMaximo) {
         if (imagen.getWidth() <= anchoMaximo) {
             return imagen;

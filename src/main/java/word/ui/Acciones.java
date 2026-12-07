@@ -32,6 +32,19 @@ final class Acciones {
         return accion;
     }
 
+    /**
+     * Quita los íconos de todos los ítems de un menú (y sus submenús). Las
+     * acciones compartidas con la cinta conservan su ícono allá.
+     */
+    static void quitarIconos(javax.swing.MenuElement menu) {
+        for (javax.swing.MenuElement elemento : menu.getSubElements()) {
+            if (elemento instanceof javax.swing.JMenuItem item) {
+                item.setIcon(null);
+            }
+            quitarIconos(elemento);
+        }
+    }
+
     /** Ctrl + tecla (Cmd + tecla en macOS). */
     static KeyStroke ctrl(int tecla) {
         return KeyStroke.getKeyStroke(tecla, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx());

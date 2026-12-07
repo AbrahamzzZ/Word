@@ -50,7 +50,7 @@ final class BotonColor extends JPanel {
         principal.putClientProperty("JButton.buttonType", "toolBarButton");
         flecha.putClientProperty("JButton.buttonType", "toolBarButton");
 
-        JPopupMenu menu = new JPopupMenu();
+        JPopupMenu menu = Tema.seguir(new JPopupMenu());
         JPanel muestras = new JPanel(new GridLayout(0, 6, 3, 3));
         muestras.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
         muestras.setOpaque(false);
@@ -68,7 +68,7 @@ final class BotonColor extends JPanel {
         });
         menu.add(muestras);
         menu.addSeparator();
-        JMenuItem mas = new JMenuItem("Más colores...", Iconos.arcoiris());
+        JMenuItem mas = new JMenuItem("Más colores...");
         mas.addActionListener(e -> {
             Color elegido = JColorChooser.showDialog(this, titulo, color);
             if (elegido != null) {

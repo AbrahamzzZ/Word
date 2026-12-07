@@ -146,6 +146,17 @@ public final class Iconos {
         });
     }
 
+    /** Marcador resaltador inclinado (botón "Color de resaltado"; la barra de color se agrega aparte). */
+    static Icon resaltador() {
+        return dibujado(g -> {
+            g.rotate(Math.toRadians(40), 8, 8);
+            g.setStroke(new java.awt.BasicStroke(1.2f));
+            g.drawRoundRect(5, 0, 6, 8, 2, 2);                                  // cuerpo
+            g.fillPolygon(new int[] {5, 11, 10, 6}, new int[] {8, 8, 11, 11}, 4); // cuello
+            g.fillPolygon(new int[] {6, 10, 9, 7}, new int[] {11, 11, 14, 14}, 4); // punta
+        });
+    }
+
     /** Letra "A" con una barra del color elegido debajo (botón "Color de fuente"). */
     static Icon letraConColor(Color color) {
         return dibujado(g -> {
@@ -256,15 +267,115 @@ public final class Iconos {
         });
     }
 
-    static Icon arcoiris() {
+    /** Dos hojas, una sobre otra, separadas por una línea punteada (botón "Salto de página"). */
+    static Icon saltoDePagina() {
         return dibujado(g -> {
-            Color[] colores = {Color.RED, Color.ORANGE, Color.YELLOW, Color.GREEN, Color.BLUE, Color.MAGENTA};
-            for (int i = 0; i < colores.length; i++) {
-                g.setColor(colores[i]);
-                g.fillRect(1 + i * 14 / colores.length, 2, 3, 12);
+            g.drawPolyline(new int[] {3, 3, 13, 13}, new int[] {0, 5, 5, 0}, 4);   // final de una hoja
+            g.drawPolyline(new int[] {3, 3, 13, 13}, new int[] {16, 11, 11, 16}, 4); // comienzo de la otra
+            for (int x = 0; x <= 15; x += 3) {
+                g.fillRect(x, 8, 2, 1);
             }
-            g.setColor(Color.GRAY);
-            g.drawRect(1, 2, 13, 11);
+        });
+    }
+
+    /** Hoja con una franja arriba y otra abajo (botón "Encabezado y pie"). */
+    static Icon encabezadoPie() {
+        return dibujado(g -> {
+            g.drawRect(2, 0, 11, 15);
+            g.fillRect(4, 2, 7, 2);
+            g.fillRect(4, 12, 7, 2);
+            Color tenue = new Color(g.getColor().getRed(), g.getColor().getGreen(), g.getColor().getBlue(), 90);
+            g.setColor(tenue);
+            g.fillRect(4, 6, 7, 1);
+            g.fillRect(4, 8, 7, 1);
+            g.fillRect(4, 10, 5, 1);
+        });
+    }
+
+    /** Líneas de texto con una flecha doble vertical (botón "Interlineado"). */
+    static Icon interlineado() {
+        return dibujado(g -> {
+            for (int y = 2; y <= 14; y += 4) {
+                g.fillRect(7, y, 8, 1);
+            }
+            g.fillRect(2, 3, 2, 10);
+            g.fillPolygon(new int[] {0, 6, 3}, new int[] {4, 4, 1}, 3);
+            g.fillPolygon(new int[] {0, 6, 3}, new int[] {12, 12, 15}, 3);
+        });
+    }
+
+    /** "ab" con una línea encima (botón "Tachado"). */
+    static Icon tachado() {
+        return dibujado(g -> {
+            g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 11));
+            g.drawString("ab", 2, 12);
+            g.fillRect(1, 8, 14, 1);
+        });
+    }
+
+    /** "x" con un 2 abajo (subíndice) o arriba (superíndice). */
+    static Icon indice(boolean arriba) {
+        return dibujado(g -> {
+            g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
+            g.drawString("x", 1, 12);
+            g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 8));
+            g.setColor(new Color(0x2F, 0x6F, 0xD6));
+            g.drawString("2", 9, arriba ? 7 : 15);
+        });
+    }
+
+    /** Brocha (botón "Copiar formato"). */
+    static Icon brocha() {
+        return dibujado(g -> {
+            g.fillRoundRect(2, 1, 11, 5, 2, 2);                 // cerdas
+            g.fillRect(7, 6, 2, 3);                             // cuello
+            g.setStroke(new java.awt.BasicStroke(1.6f));
+            g.drawLine(8, 9, 8, 15);                            // mango
+            g.setColor(new Color(0xF2, 0xB1, 0x34));
+            g.fillRect(3, 2, 9, 2);                             // pintura
+        });
+    }
+
+    /** Dos eslabones de cadena (botón "Vínculo"). */
+    static Icon vinculo() {
+        return dibujado(g -> {
+            g.setStroke(new java.awt.BasicStroke(1.6f));
+            g.rotate(Math.toRadians(-45), 8, 8);
+            g.drawRoundRect(0, 5, 9, 6, 6, 6);
+            g.drawRoundRect(7, 5, 9, 6, 6, 6);
+        });
+    }
+
+    /** Líneas con números a la derecha (botón "Tabla de contenido"). */
+    static Icon tablaDeContenido() {
+        return dibujado(g -> {
+            g.fillRect(1, 1, 9, 2);
+            for (int y = 6; y <= 14; y += 4) {
+                int x = y == 10 ? 3 : 1;
+                g.fillRect(x, y, 8 - x, 1);
+                for (int p = 10; p < 13; p += 2) {
+                    g.fillRect(p, y, 1, 1);
+                }
+                g.fillRect(14, y - 1, 2, 2);
+            }
+        });
+    }
+
+    /** Hoja con las esquinas de los márgenes marcadas (botón "Tamaño y márgenes"). */
+    static Icon disenoPagina() {
+        return dibujado(g -> {
+            g.drawRect(2, 0, 11, 15);
+            Color tenue = new Color(g.getColor().getRed(), g.getColor().getGreen(), g.getColor().getBlue(), 110);
+            g.setColor(tenue);
+            g.drawRect(4, 3, 7, 9);
+        });
+    }
+
+    /** Lista con sangrías (opción "Panel de navegación"). */
+    static Icon navegacion() {
+        return dibujado(g -> {
+            g.drawRect(0, 1, 15, 13);
+            g.fillRect(0, 1, 5, 14);
         });
     }
 
