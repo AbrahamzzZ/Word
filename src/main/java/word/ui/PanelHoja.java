@@ -14,25 +14,53 @@ import javax.swing.JViewport;
 import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 import javax.swing.text.View;
+import word.documento.DisenoPagina;
+import word.documento.EncabezadoPie;
 
 /**
  * Muestra el documento como hojas blancas centradas sobre un fondo gris, como Word.
  * <p>
- * Cada hoja tiene las proporciones de una carta (8,5 x 11 pulgadas) escalada
- * por el zoom. Si la ventana no alcanza, la hoja entera se achica (con su
- * texto), de modo que nunca aparece una barra de desplazamiento horizontal y
- * el documento tiene las mismas páginas con cualquier tamaño de ventana. El editor es transparente:
- * las hojas se dibujan aquí detrás, en los lugares donde {@link VistasPaginadas}
- * acomoda el texto de cada página.
+ * Cada hoja tiene el tamaño, la orientación y los márgenes del documento
+ * ({@link DisenoPagina}), escalados por el zoom. Si la ventana no alcanza, la
+ * hoja entera se achica (con su texto), de modo que nunca aparece una barra
+ * de desplazamiento horizontal y el documento tiene las mismas páginas con
+ * cualquier tamaño de ventana. El editor es transparente: las hojas se
+ * dibujan aquí detrás, en los lugares donde {@link VistasPaginadas} acomoda
+ * el texto de cada página.
  */
 final class PanelHoja extends JPanel implements Scrollable {
 
-    /** Ancho de una hoja carta a 96 píxeles por pulgada. */
-    private static final int ANCHO_HOJA = 816;
-    /** Proporción alto/ancho de una hoja carta (11 / 8,5). */
-    private static final float PROPORCION_HOJA = 11f / 8.5f;
+    /** Píxeles de pantalla por punto (96 píxeles por pulgada, 72 puntos por pulgada). */
+    static final float PIXELES_POR_PUNTO = 96f / 72f;
     private static final int ANCHO_MINIMO = 240;
-    private static final int SEPARACION = 24;
+    /** Espacio gris entre hojas (y alrededor), en píxeles. */
+    static final int SEPARACION = 24;
+
+    /**
+     * Medidas de una hoja en píxeles, ya escaladas.
+     *
+     * @param ancho, alto tamaño de la hoja entera
+     * @param arriba, abajo, izquierda, derecha márgenes
+     */
+    record Medidas(int ancho, int alto, int arriba, int abajo, int izquierda, int derecha) {
+
+        static Medidas de(DisenoPagina diseno, float escala) {
+            float f = PIXELES_POR_PUNTO * escala;
+            return new Medidas(Math.round(diseno.ancho() * f), Math.round(diseno.alto() * f),
+                    Math.round(diseno.arriba() * f), Math.round(diseno.abajo() * f),
+                    Math.round(diseno.izquierda() * f), Math.round(diseno.derecha() * f));
+        }
+
+        /** Cómo se reparte el texto: el área de texto de cada hoja, y del final de una al comienzo de otra. */
+        Paginacion paginacion() {
+            return new Paginacion(alto - arriba - abajo, abajo + SEPARACION + arriba);
+        }
+
+        /** Distancia entre el comienzo de una hoja y el de la siguiente. */
+        int paso() {
+            return alto + SEPARACION;
+        }
+    }
 
     private final JTextPane editor;
     /** Recibe la escala con la que hay que dibujar el texto. */
@@ -45,11 +73,9 @@ final class PanelHoja extends JPanel implements Scrollable {
      * documento tiene siempre las mismas páginas, sin importar el ancho de la ventana.
      */
     private float escala = 1f;
-    private boolean ajustarAlAncho = true;
     /** Al cambiar el tamaño de la ventana se espera a que termine para reacomodar el texto. */
     private final javax.swing.Timer ajusteDiferido = new javax.swing.Timer(200, e -> aplicarEscala(escalaDeseada()));
-    private int margenAplicado = -1;
-    private Paginacion paginacion;
+    private Medidas aplicadas;
 
     PanelHoja(JTextPane editor, java.util.function.Consumer<Float> alCambiarEscala) {
         super(null);
@@ -84,18 +110,24 @@ final class PanelHoja extends JPanel implements Scrollable {
         aplicarEscala(escalaDeseada());
     }
 
-    /** Con {@code false} se usa exactamente el zoom aunque la hoja no entre (para imprimir). */
-    void setAjustarAlAncho(boolean valor) {
-        ajustarAlAncho = valor;
+    /** El documento o su diseño de página cambiaron: se vuelven a calcular la escala y las hojas. */
+    void actualizar() {
         aplicarEscala(escalaDeseada());
+        revalidate();
+        repaint();
+    }
+
+    private DisenoPagina diseno() {
+        return DisenoPagina.de(editor.getDocument());
     }
 
     private float escalaDeseada() {
         int disponible = anchoDisponible() - 2 * SEPARACION;
-        if (!ajustarAlAncho || disponible <= 0) {
+        if (disponible <= 0) {
             return zoom;
         }
-        return Math.min(zoom, Math.max(ANCHO_MINIMO, disponible) / (float) ANCHO_HOJA);
+        float anchoReal = diseno().ancho() * PIXELES_POR_PUNTO;
+        return Math.min(zoom, Math.max(ANCHO_MINIMO, disponible) / anchoReal);
     }
 
     private void aplicarEscala(float nueva) {
@@ -113,41 +145,31 @@ final class PanelHoja extends JPanel implements Scrollable {
         return getParent() instanceof JViewport visor ? visor.getWidth() : getWidth();
     }
 
-    private int anchoHoja() {
-        return Math.round(ANCHO_HOJA * escala);
+    private Medidas medidas() {
+        return Medidas.de(diseno(), escala);
     }
 
-    private int altoPagina(int anchoHoja) {
-        return Math.round(anchoHoja * PROPORCION_HOJA);
-    }
-
-    /**
-     * Ajusta márgenes (1 pulgada) y medidas de las páginas a la escala actual.
-     */
-    private void ajustarPaginas(int anchoHoja) {
-        int margen = Math.round(anchoHoja * 96f / ANCHO_HOJA);
-        if (margen != margenAplicado) {
-            margenAplicado = margen;
-            editor.setBorder(BorderFactory.createEmptyBorder(margen, margen, margen, margen));
+    /** Ajusta márgenes y medidas de las páginas al diseño y la escala actuales. */
+    private void ajustarPaginas(Medidas m) {
+        if (m.equals(aplicadas)) {
+            return;
         }
-        Paginacion nueva = new Paginacion(altoPagina(anchoHoja) - 2 * margen, 2 * margen + SEPARACION);
-        if (!nueva.equals(paginacion)) {
-            paginacion = nueva;
-            editor.putClientProperty(Paginacion.CLAVE, nueva);
-            // Las vistas tienen que volver a repartir el texto con las nuevas medidas.
-            View raiz = editor.getUI().getRootView(editor);
-            if (raiz.getViewCount() > 0) {
-                raiz.getView(0).preferenceChanged(null, true, true);
-            }
+        aplicadas = m;
+        editor.setBorder(BorderFactory.createEmptyBorder(m.arriba(), m.izquierda(), m.abajo(), m.derecha()));
+        editor.putClientProperty(Paginacion.CLAVE, m.paginacion());
+        // Las vistas tienen que volver a repartir el texto con las nuevas medidas.
+        View raiz = editor.getUI().getRootView(editor);
+        if (raiz.getViewCount() > 0) {
+            raiz.getView(0).preferenceChanged(null, true, true);
         }
     }
 
     /** Alto de todas las páginas juntas (con la separación entre ellas). */
-    private int altoHoja(int anchoHoja) {
-        ajustarPaginas(anchoHoja);
-        editor.setSize(anchoHoja, Short.MAX_VALUE);
+    private int altoHoja(Medidas m) {
+        ajustarPaginas(m);
+        editor.setSize(m.ancho(), Short.MAX_VALUE);
         int altoTexto = editor.getPreferredSize().height;
-        return Math.max(altoTexto, altoPagina(anchoHoja));
+        return Math.max(altoTexto, m.alto());
     }
 
     @Override
@@ -155,16 +177,16 @@ final class PanelHoja extends JPanel implements Scrollable {
         if (Math.abs(escalaDeseada() - escala) >= 0.002f) {
             ajusteDiferido.restart();
         }
-        int ancho = anchoHoja();
-        int alto = altoHoja(ancho);
-        int x = Math.max(SEPARACION, (getWidth() - ancho) / 2);
-        editor.setBounds(x, SEPARACION, ancho, alto);
+        Medidas m = medidas();
+        int alto = altoHoja(m);
+        int x = Math.max(SEPARACION, (getWidth() - m.ancho()) / 2);
+        editor.setBounds(x, SEPARACION, m.ancho(), alto);
     }
 
     @Override
     public Dimension getPreferredSize() {
-        int ancho = anchoHoja();
-        return new Dimension(ancho + 2 * SEPARACION, altoHoja(ancho) + 2 * SEPARACION);
+        Medidas m = medidas();
+        return new Dimension(m.ancho() + 2 * SEPARACION, altoHoja(m) + 2 * SEPARACION);
     }
 
     @Override
@@ -172,12 +194,15 @@ final class PanelHoja extends JPanel implements Scrollable {
         super.paintComponent(g);
         // Una hoja blanca con sombra suave por cada página, solo las que se ven.
         Rectangle area = editor.getBounds();
-        int alto = altoPagina(area.width);
-        int paso = alto + SEPARACION;
+        Medidas m = medidas();
+        int alto = m.alto();
+        int paso = m.paso();
         Rectangle visible = g.getClipBounds() == null ? new Rectangle(0, 0, getWidth(), getHeight()) : g.getClipBounds();
+        EncabezadoPie encabezadoPie = EncabezadoPie.de(editor.getDocument());
+        int total = (area.height + SEPARACION) / paso;
         Graphics2D g2 = (Graphics2D) g.create();
         try {
-            for (int y = area.y; y < area.y + area.height; y += paso) {
+            for (int y = area.y, pagina = 1; y < area.y + area.height; y += paso, pagina++) {
                 if (y > visible.y + visible.height || y + alto + 4 < visible.y) {
                     continue;
                 }
@@ -187,6 +212,51 @@ final class PanelHoja extends JPanel implements Scrollable {
                 }
                 g2.setColor(Color.WHITE);
                 g2.fillRect(area.x, y, area.width, alto);
+                dibujarEncabezadoYPie(g2, encabezadoPie, m, escala, area.x, y, pagina, Math.max(total, pagina));
+            }
+        } finally {
+            g2.dispose();
+        }
+    }
+
+    /**
+     * Dibuja el encabezado y el pie de una hoja, centrados en los márgenes de
+     * arriba y de abajo. Si el pie tiene texto y número, el texto va a la
+     * izquierda y el número a la derecha. La impresión usa este mismo método.
+     *
+     * @param x, y   esquina de la hoja
+     * @param pagina número de esta hoja, desde 1
+     */
+    static void dibujarEncabezadoYPie(Graphics2D g, EncabezadoPie encabezadoPie, Medidas m, float escala,
+                                      int x, int y, int pagina, int total) {
+        if (encabezadoPie.vacio()) {
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setColor(new Color(0x59, 0x59, 0x59));
+            g2.setFont(new java.awt.Font("Calibri", java.awt.Font.PLAIN, Math.max(1, Math.round(12 * escala))));
+            java.awt.FontMetrics fm = g2.getFontMetrics();
+            int izquierda = x + m.izquierda();
+            int derecha = x + m.ancho() - m.derecha();
+            int centrado = (fm.getAscent() - fm.getDescent()) / 2;
+            int arriba = y + m.arriba() / 2 + centrado;
+            int abajo = y + m.alto() - m.abajo() / 2 + centrado;
+
+            String encabezado = encabezadoPie.encabezado();
+            if (!encabezado.isEmpty()) {
+                g2.drawString(encabezado, (izquierda + derecha - fm.stringWidth(encabezado)) / 2, arriba);
+            }
+            String pie = encabezadoPie.pie();
+            String numero = encabezadoPie.numeracion().texto(pagina, total);
+            if (!pie.isEmpty() && !numero.isEmpty()) {
+                g2.drawString(pie, izquierda, abajo);
+                g2.drawString(numero, derecha - fm.stringWidth(numero), abajo);
+            } else {
+                String unico = pie.isEmpty() ? numero : pie;
+                g2.drawString(unico, (izquierda + derecha - fm.stringWidth(unico)) / 2, abajo);
             }
         } finally {
             g2.dispose();
