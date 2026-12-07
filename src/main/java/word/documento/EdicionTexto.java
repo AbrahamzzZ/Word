@@ -82,6 +82,33 @@ public final class EdicionTexto {
         }
     }
 
+    /**
+     * Lo que se perdería al guardar en un formato distinto de .docx (el único
+     * que guarda todo), para avisar al usuario. Lista vacía si no se pierde nada.
+     */
+    public static java.util.List<String> perdidasFueraDeDocx(StyledDocument doc) {
+        java.util.List<String> perdidas = new java.util.ArrayList<>();
+        if (contieneImagenes(doc)) {
+            perdidas.add("las imágenes");
+        }
+        if (SaltoDePagina.contiene(doc)) {
+            perdidas.add("los saltos de página");
+        }
+        if (Espaciado.usaInterlineado(doc)) {
+            perdidas.add("el interlineado");
+        }
+        if (!EncabezadoPie.de(doc).vacio()) {
+            perdidas.add("el encabezado y pie de página");
+        }
+        if (Vinculos.contiene(doc)) {
+            perdidas.add("los vínculos");
+        }
+        if (!DisenoPagina.de(doc).equals(DisenoPagina.PREDETERMINADO)) {
+            perdidas.add("el tamaño de hoja y los márgenes");
+        }
+        return perdidas;
+    }
+
     /** {@code true} si el documento tiene alguna imagen insertada. */
     public static boolean contieneImagenes(StyledDocument doc) {
         return contieneImagenes(doc.getDefaultRootElement());
