@@ -36,6 +36,13 @@ public final class Tema {
     private static final Preferences PREFERENCIAS = Preferences.userNodeForPackage(Tema.class);
 
     private static boolean oscuro;
+    /**
+     * Menús desplegables y diálogos que se crean una vez y se reutilizan: mientras
+     * están cerrados no cuelgan de ninguna ventana, así que hay que avisarles
+     * aparte cuando cambia el tema.
+     */
+    private static final java.util.Set<Component> SUELTOS =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     private Tema() {
     }
@@ -59,6 +66,56 @@ public final class Tema {
             }
         }
         usarFuenteDeInterfaz("Segoe UI", 13);
+        textosEnEspanol();
+    }
+
+    /**
+     * Las versiones recientes de Java ya no traen los textos de Swing en
+     * español (diálogos de archivos, botones Sí/No...): se ponen aquí.
+     */
+    private static void textosEnEspanol() {
+        String[][] textos = {
+            {"OptionPane.yesButtonText", "Sí"},
+            {"OptionPane.noButtonText", "No"},
+            {"OptionPane.cancelButtonText", "Cancelar"},
+            {"OptionPane.okButtonText", "Aceptar"},
+            {"OptionPane.inputDialogTitle", "Entrada"},
+            {"OptionPane.messageDialogTitle", "Mensaje"},
+            {"FileChooser.openButtonText", "Abrir"},
+            {"FileChooser.saveButtonText", "Guardar"},
+            {"FileChooser.cancelButtonText", "Cancelar"},
+            {"FileChooser.openButtonToolTipText", "Abrir el archivo seleccionado"},
+            {"FileChooser.saveButtonToolTipText", "Guardar con este nombre"},
+            {"FileChooser.cancelButtonToolTipText", "Cerrar sin elegir"},
+            {"FileChooser.openDialogTitleText", "Abrir"},
+            {"FileChooser.saveDialogTitleText", "Guardar"},
+            {"FileChooser.lookInLabelText", "Carpeta:"}, // igual en abrir y guardar: Swing no siempre actualiza esta etiqueta
+            {"FileChooser.saveInLabelText", "Carpeta:"},
+            {"FileChooser.fileNameLabelText", "Nombre de archivo:"},
+            {"FileChooser.folderNameLabelText", "Nombre de carpeta:"},
+            {"FileChooser.filesOfTypeLabelText", "Tipo de archivo:"},
+            {"FileChooser.acceptAllFileFilterText", "Todos los archivos"},
+            {"FileChooser.upFolderToolTipText", "Subir un nivel"},
+            {"FileChooser.homeFolderToolTipText", "Inicio"},
+            {"FileChooser.newFolderToolTipText", "Crear carpeta nueva"},
+            {"FileChooser.listViewButtonToolTipText", "Lista"},
+            {"FileChooser.detailsViewButtonToolTipText", "Detalles"},
+            {"FileChooser.fileNameHeaderText", "Nombre"},
+            {"FileChooser.fileSizeHeaderText", "Tamaño"},
+            {"FileChooser.fileTypeHeaderText", "Tipo"},
+            {"FileChooser.fileDateHeaderText", "Modificado"},
+            {"FileChooser.newFolderErrorText", "No se pudo crear la carpeta"},
+            {"FileChooser.directoryOpenButtonText", "Abrir"},
+            {"ColorChooser.okText", "Aceptar"},
+            {"ColorChooser.cancelText", "Cancelar"},
+            {"ColorChooser.resetText", "Restablecer"},
+            {"ColorChooser.previewText", "Vista previa"},
+            {"ColorChooser.swatchesNameText", "Muestras"},
+            {"ColorChooser.swatchesRecentText", "Recientes:"},
+        };
+        for (String[] t : textos) {
+            UIManager.put(t[0], t[1]);
+        }
     }
 
     /** {@code true} si FlatLaf está disponible (sin él no hay modo oscuro). */
@@ -84,6 +141,18 @@ public final class Tema {
         for (Window ventana : Window.getWindows()) {
             SwingUtilities.updateComponentTreeUI(ventana);
         }
+        for (Component suelto : java.util.List.copyOf(SUELTOS)) {
+            SwingUtilities.updateComponentTreeUI(suelto);
+        }
+    }
+
+    /**
+     * Registra un componente que no siempre está dentro de una ventana (un menú
+     * desplegable, un selector de archivos) para que también cambie de tema.
+     */
+    static <T extends Component> T seguir(T componente) {
+        SUELTOS.add(componente);
+        return componente;
     }
 
     private static boolean usar(boolean modoOscuro) {
