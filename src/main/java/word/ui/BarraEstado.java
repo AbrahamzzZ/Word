@@ -180,7 +180,8 @@ final class BarraEstado extends JPanel {
 
     private static String describir(String texto) {
         int palabras = EdicionTexto.contarPalabras(texto);
-        int caracteres = texto.length() - (int) texto.chars().filter(c -> c == '\n').count();
+        // Los saltos de línea y de página no cuentan como caracteres.
+        int caracteres = texto.length() - (int) texto.chars().filter(c -> c == '\n' || c == '\f').count();
         return palabras + (palabras == 1 ? " palabra, " : " palabras, ")
                 + caracteres + (caracteres == 1 ? " carácter" : " caracteres");
     }
