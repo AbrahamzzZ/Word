@@ -16,6 +16,100 @@ public final class Iconos {
     private Iconos() {
     }
 
+    // ------------------------------------------------------------------ logo
+
+    private static final Color AZUL_LOGO = new Color(0x1F, 0x5F, 0xBF);
+    private static final Color CELESTE_LOGO = new Color(0x9C, 0xC0, 0xF2);
+    private static final Color NARANJA_LOGO = new Color(0xE8, 0x83, 0x3A);
+    private static final Color AZUL_OSCURO_LOGO = new Color(0x17, 0x3A, 0x73);
+
+    /**
+     * Dibuja el logo de la aplicación (una hoja con la esquina doblada,
+     * renglones y una pluma) en un cuadrado de {@code lado} píxeles. En
+     * tamaños chicos se simplifica para que no se empaste.
+     */
+    static void dibujarLogo(Graphics2D g, int x, int y, int lado) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g2.translate(x, y);
+            g2.scale(lado / 64.0, lado / 64.0); // el logo está diseñado en 64 x 64
+
+            java.awt.geom.Path2D hoja = new java.awt.geom.Path2D.Double();
+            hoja.moveTo(14, 6);
+            hoja.lineTo(40, 6);
+            hoja.lineTo(52, 18);
+            hoja.lineTo(52, 56);
+            hoja.quadTo(52, 58, 50, 58);
+            hoja.lineTo(14, 58);
+            hoja.quadTo(12, 58, 12, 56);
+            hoja.lineTo(12, 8);
+            hoja.quadTo(12, 6, 14, 6);
+            hoja.closePath();
+            g2.setColor(AZUL_LOGO);
+            g2.fill(hoja);
+
+            java.awt.geom.Path2D esquina = new java.awt.geom.Path2D.Double();
+            esquina.moveTo(40, 6);
+            esquina.lineTo(40, 16);
+            esquina.quadTo(40, 18, 42, 18);
+            esquina.lineTo(52, 18);
+            esquina.closePath();
+            g2.setColor(CELESTE_LOGO);
+            g2.fill(esquina);
+
+            g2.setColor(Color.WHITE);
+            if (lado <= 24) {
+                g2.fill(new java.awt.geom.RoundRectangle2D.Double(19, 28, 26, 6, 6, 6));
+            } else if (lado <= 40) {
+                g2.fill(new java.awt.geom.RoundRectangle2D.Double(19, 26, 22, 4, 4, 4));
+                g2.fill(new java.awt.geom.RoundRectangle2D.Double(19, 36, 26, 4, 4, 4));
+            } else {
+                g2.fill(new java.awt.geom.RoundRectangle2D.Double(19, 26, 22, 3.5, 3.5, 3.5));
+                g2.fill(new java.awt.geom.RoundRectangle2D.Double(19, 34, 26, 3.5, 3.5, 3.5));
+                g2.fill(new java.awt.geom.RoundRectangle2D.Double(19, 42, 12, 3.5, 3.5, 3.5));
+            }
+
+            java.awt.geom.Path2D pluma = new java.awt.geom.Path2D.Double();
+            pluma.moveTo(47, 39);
+            pluma.lineTo(55, 47);
+            pluma.lineTo(44, 58);
+            pluma.lineTo(38, 58);
+            pluma.lineTo(38, 52);
+            pluma.closePath();
+            g2.setColor(NARANJA_LOGO);
+            g2.fill(pluma);
+            if (lado >= 64) { // la ranura de la pluma solo se ve en grande
+                g2.setColor(AZUL_OSCURO_LOGO);
+                g2.setStroke(new java.awt.BasicStroke(1.5f, java.awt.BasicStroke.CAP_ROUND,
+                        java.awt.BasicStroke.JOIN_ROUND));
+                g2.draw(new java.awt.geom.Line2D.Double(38, 58, 43, 53));
+            }
+        } finally {
+            g2.dispose();
+        }
+    }
+
+    /** El logo como imagen de {@code lado} x {@code lado} píxeles. */
+    static java.awt.image.BufferedImage logo(int lado) {
+        java.awt.image.BufferedImage imagen =
+                new java.awt.image.BufferedImage(lado, lado, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = imagen.createGraphics();
+        dibujarLogo(g, 0, 0, lado);
+        g.dispose();
+        return imagen;
+    }
+
+    /** El logo en los tamaños que piden la barra de título, la barra de tareas y Alt+Tab. */
+    static java.util.List<java.awt.Image> logosDeVentana() {
+        java.util.List<java.awt.Image> logos = new java.util.ArrayList<>();
+        for (int lado : new int[] {16, 20, 24, 32, 40, 48, 64, 128, 256}) {
+            logos.add(logo(lado));
+        }
+        return logos;
+    }
+
     public static ImageIcon cargar(String nombre) {
         URL url = Iconos.class.getResource("/word/iconos/" + nombre);
         if (url == null) {
@@ -358,6 +452,150 @@ public final class Iconos {
                 }
                 g.fillRect(14, y - 1, 2, 2);
             }
+        });
+    }
+
+    /** Omega (botón "Símbolo"). */
+    static Icon simbolo() {
+        return dibujado(g -> {
+            g.setFont(new java.awt.Font(java.awt.Font.SERIF, java.awt.Font.BOLD, 16));
+            g.drawString("Ω", 1, 14);
+        });
+    }
+
+    /** "ab" con un 1 elevado y una nota abajo (botón "Nota al pie"). */
+    static Icon notaAlPie() {
+        return dibujado(g -> {
+            g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 9));
+            g.drawString("ab", 0, 8);
+            g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 7));
+            g.drawString("1", 12, 5);
+            g.fillRect(0, 11, 6, 1);
+            g.fillRect(0, 14, 16, 1);
+        });
+    }
+
+    /** Hoja de calendario (botón "Fecha y hora"). */
+    static Icon fecha() {
+        return dibujado(g -> {
+            g.drawRect(0, 2, 15, 13);
+            g.fillRect(0, 2, 16, 4);
+            g.fillRect(3, 0, 2, 4);
+            g.fillRect(11, 0, 2, 4);
+            for (int y = 8; y <= 12; y += 4) {
+                for (int x = 3; x <= 12; x += 3) {
+                    g.fillRect(x, y, 2, 2);
+                }
+            }
+        });
+    }
+
+    /** Recuadro punteado con el borde de abajo marcado (botón de bordes de párrafo). */
+    static Icon bordesParrafo() {
+        return dibujado(g -> {
+            for (int i = 0; i < 16; i += 3) {
+                g.fillRect(i, 0, 1, 1);
+                g.fillRect(0, i, 1, 1);
+                g.fillRect(15, i, 1, 1);
+            }
+            g.fillRect(0, 14, 16, 2);
+            g.fillRect(4, 5, 8, 1);
+            g.fillRect(4, 9, 8, 1);
+        });
+    }
+
+    /** Imagen con una línea de texto debajo (botón "Pie de foto"). */
+    static Icon pieDeFoto() {
+        return dibujado(g -> {
+            g.drawRect(2, 0, 11, 9);
+            g.fillPolygon(new int[] {3, 7, 10}, new int[] {9, 4, 9}, 3);
+            g.fillRect(1, 12, 14, 1);
+            g.fillRect(4, 15, 8, 1);
+        });
+    }
+
+    /** Cuadrícula de 3 x 3 (botón "Tabla"). */
+    static Icon tabla() {
+        return dibujado(g -> {
+            g.drawRect(0, 1, 15, 13);
+            g.fillRect(0, 1, 16, 3);
+            g.fillRect(5, 1, 1, 14);
+            g.fillRect(10, 1, 1, 14);
+            g.fillRect(0, 9, 16, 1);
+        });
+    }
+
+    /** Tabla con una fila o columna resaltada y un "+" (botón "Insertar" de tablas). */
+    static Icon tablaInsertar() {
+        return dibujado(g -> {
+            g.drawRect(0, 5, 10, 10);
+            g.fillRect(0, 10, 11, 1);
+            g.fillRect(5, 5, 1, 11);
+            g.fillRect(12, 0, 1, 7);
+            g.fillRect(9, 3, 7, 1);
+        });
+    }
+
+    /** Tabla con una cruz (botón "Eliminar" de tablas). */
+    static Icon tablaEliminar() {
+        return dibujado(g -> {
+            g.drawRect(0, 5, 10, 10);
+            g.fillRect(0, 10, 11, 1);
+            g.fillRect(5, 5, 1, 11);
+            for (int i = 0; i < 6; i++) {
+                g.fillRect(10 + i, i, 1, 1);
+                g.fillRect(15 - i, i, 1, 1);
+            }
+        });
+    }
+
+    /** Dos celdas que se juntan en una (botón "Combinar"). */
+    static Icon combinarCeldas() {
+        return dibujado(g -> {
+            g.drawRect(0, 3, 15, 9);
+            g.fillRect(3, 7, 3, 1);
+            g.fillRect(10, 7, 3, 1);
+            g.fillRect(5, 6, 1, 3);
+            g.fillRect(10, 6, 1, 3);
+        });
+    }
+
+    /** Una celda partida en dos (botón "Dividir"). */
+    static Icon dividirCelda() {
+        return dibujado(g -> {
+            g.drawRect(0, 3, 15, 9);
+            g.fillRect(7, 3, 2, 10);
+        });
+    }
+
+    /** Celda con fondo (botón "Sombreado"). */
+    static Icon sombreado() {
+        return dibujado(g -> {
+            g.drawRect(0, 2, 15, 11);
+            Color tenue = new Color(g.getColor().getRed(), g.getColor().getGreen(), g.getColor().getBlue(), 90);
+            g.setColor(tenue);
+            g.fillRect(2, 4, 12, 8);
+        });
+    }
+
+    /** Cuadrícula de líneas finas (botón "Bordes"). */
+    static Icon bordes() {
+        return dibujado(g -> {
+            g.drawRect(0, 0, 15, 15);
+            g.drawLine(8, 0, 8, 15);
+            g.drawLine(0, 8, 15, 8);
+        });
+    }
+
+    /** Columnas del mismo ancho con flechas (botón "Distribuir columnas"). */
+    static Icon distribuirColumnas() {
+        return dibujado(g -> {
+            g.drawRect(0, 3, 15, 9);
+            g.fillRect(5, 3, 1, 10);
+            g.fillRect(10, 3, 1, 10);
+            g.fillRect(1, 15, 14, 1);
+            g.fillRect(1, 14, 1, 2);
+            g.fillRect(14, 14, 1, 2);
         });
     }
 
