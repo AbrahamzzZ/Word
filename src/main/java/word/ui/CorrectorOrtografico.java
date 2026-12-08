@@ -214,7 +214,7 @@ final class CorrectorOrtografico {
     // ---------------------------------------------------------- menú
 
     private void menuContextual(MouseEvent e) {
-        if (!e.isPopupTrigger()) {
+        if (!e.isPopupTrigger() || e.isConsumed()) { // consumido: el menú de una tabla
             return;
         }
         int pos = editor.viewToModel2D(e.getPoint());
