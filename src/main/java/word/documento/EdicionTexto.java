@@ -32,6 +32,15 @@ public final class EdicionTexto {
      * @param distinguirMayusculas si es {@code false}, "Hola" también encuentra "hola" y "HOLA"
      */
     public static List<Integer> buscar(StyledDocument doc, String buscado, boolean distinguirMayusculas) {
+        return buscar(doc, buscado, distinguirMayusculas, false);
+    }
+
+    /**
+     * Como {@link #buscar(StyledDocument, String, boolean)}; con
+     * {@code palabraCompleta}, "sol" no encuentra "soldado" ni "girasol".
+     */
+    public static List<Integer> buscar(StyledDocument doc, String buscado, boolean distinguirMayusculas,
+                                       boolean palabraCompleta) {
         List<Integer> posiciones = new ArrayList<>();
         if (buscado == null || buscado.isEmpty()) {
             return posiciones;
@@ -39,7 +48,8 @@ public final class EdicionTexto {
         String texto = textoCompleto(doc);
         int i = 0;
         while (i <= texto.length() - buscado.length()) {
-            if (texto.regionMatches(!distinguirMayusculas, i, buscado, 0, buscado.length())) {
+            if (texto.regionMatches(!distinguirMayusculas, i, buscado, 0, buscado.length())
+                    && (!palabraCompleta || esPalabraSuelta(texto, i, i + buscado.length()))) {
                 posiciones.add(i);
                 i += buscado.length();
             } else {
@@ -61,12 +71,31 @@ public final class EdicionTexto {
      * @return cuántos reemplazos se hicieron
      */
     public static int reemplazar(StyledDocument doc, String buscado, String reemplazo, boolean distinguirMayusculas) {
-        List<Integer> posiciones = buscar(doc, buscado, distinguirMayusculas);
+        return reemplazar(doc, buscado, reemplazo, distinguirMayusculas, false);
+    }
+
+    /** Como {@link #reemplazar(StyledDocument, String, String, boolean)}, solo en palabras completas si se pide. */
+    public static int reemplazar(StyledDocument doc, String buscado, String reemplazo, boolean distinguirMayusculas,
+                                 boolean palabraCompleta) {
+        List<Integer> posiciones = buscar(doc, buscado, distinguirMayusculas, palabraCompleta);
         // De atrás hacia adelante para que las posiciones sigan siendo válidas.
         for (int i = posiciones.size() - 1; i >= 0; i--) {
             reemplazarEn(doc, posiciones.get(i), buscado.length(), reemplazo);
         }
         return posiciones.size();
+    }
+
+    /** {@code true} si el texto en [inicio, fin) no está pegado a letras o números (ni antes ni después). */
+    private static boolean esPalabraSuelta(String texto, int inicio, int fin) {
+        boolean libreAntes = inicio == 0 || !esDePalabra(texto.charAt(inicio - 1))
+                || !esDePalabra(texto.charAt(inicio));
+        boolean libreDespues = fin >= texto.length() || !esDePalabra(texto.charAt(fin))
+                || !esDePalabra(texto.charAt(fin - 1));
+        return libreAntes && libreDespues;
+    }
+
+    private static boolean esDePalabra(char c) {
+        return Character.isLetterOrDigit(c) || c == '_';
     }
 
     /** Reemplaza el texto en [pos, pos + longitud) conservando el formato de su primer carácter. */
@@ -88,6 +117,9 @@ public final class EdicionTexto {
      */
     public static java.util.List<String> perdidasFueraDeDocx(StyledDocument doc) {
         java.util.List<String> perdidas = new java.util.ArrayList<>();
+        if (Tablas.contiene(doc)) {
+            perdidas.add("las tablas (quedan como texto)");
+        }
         if (contieneImagenes(doc)) {
             perdidas.add("las imágenes");
         }
@@ -106,7 +138,30 @@ public final class EdicionTexto {
         if (!DisenoPagina.de(doc).equals(DisenoPagina.PREDETERMINADO)) {
             perdidas.add("el tamaño de hoja y los márgenes");
         }
+        if (NotasAlPie.hay(doc, 0, doc.getLength())) {
+            perdidas.add("las notas al pie (queda un * en su lugar)");
+        }
+        if (NumeracionTitulos.activa(doc)) {
+            perdidas.add("la numeración de los títulos");
+        }
+        if (usaBordesOSombreado(doc)) {
+            perdidas.add("los bordes y el sombreado de los párrafos");
+        }
+        if (!EstilosPropios.todos(doc).isEmpty()) {
+            perdidas.add("los estilos cambiados o nuevos");
+        }
         return perdidas;
+    }
+
+    private static boolean usaBordesOSombreado(StyledDocument doc) {
+        Element raiz = doc.getDefaultRootElement();
+        for (int i = 0; i < raiz.getElementCount(); i++) {
+            AttributeSet a = raiz.getElement(i).getAttributes();
+            if (BordesParrafo.borde(a) != BordesParrafo.Borde.NINGUNO || BordesParrafo.sombra(a) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** {@code true} si el documento tiene alguna imagen insertada. */
