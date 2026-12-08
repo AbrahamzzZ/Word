@@ -121,7 +121,7 @@ final class Impresion {
      * con las medidas de la pantalla al 100%. Comparte el documento con el
      * editor de la ventana, por eso hay que cerrarlo al terminar.
      */
-    private static final class Hojas implements Printable, AutoCloseable {
+    static final class Hojas implements Printable, AutoCloseable {
         private final JTextPane editor = new JTextPane();
         private final DisenoPagina diseno;
         private final PanelHoja.Medidas medidas;
@@ -177,6 +177,20 @@ final class Impresion {
             } finally {
                 g2.dispose();
             }
+        }
+
+        /** Cuántas hojas hay. */
+        int total() {
+            return total;
+        }
+
+        /** Ancho de una hoja, en píxeles de pantalla al 100%. */
+        int ancho() {
+            return medidas.ancho();
+        }
+
+        int alto() {
+            return medidas.alto();
         }
 
         @Override
