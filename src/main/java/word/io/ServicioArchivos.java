@@ -67,7 +67,8 @@ public final class ServicioArchivos {
 
     private static void escribirRtf(StyledDocument doc, OutputStream salida) throws IOException {
         try {
-            new RTFEditorKit().write(salida, doc, 0, doc.getLength());
+            StyledDocument sinTablas = word.documento.Tablas.contiene(doc) ? word.documento.Tablas.conTablasComoTexto(doc) : doc;
+            new RTFEditorKit().write(salida, sinTablas, 0, sinTablas.getLength());
         } catch (BadLocationException e) {
             throw new IOException(e);
         }
@@ -91,10 +92,7 @@ public final class ServicioArchivos {
     }
 
     private static String textoDe(StyledDocument doc) {
-        try {
-            return doc.getText(0, doc.getLength()).replace("\n", System.lineSeparator());
-        } catch (BadLocationException e) {
-            throw new IllegalStateException(e);
-        }
+        // Las tablas se escriben como texto: las celdas separadas por tabulaciones.
+        return word.documento.Tablas.textoPlano(doc).replace("\n", System.lineSeparator());
     }
 }
