@@ -11,7 +11,7 @@ import word.ui.VentanaPrincipal;
  *
  * @author Abraham Farfan
  */
-public final class App {
+public final class App { 
 
     private App() {
     }
@@ -19,7 +19,7 @@ public final class App {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             Tema.instalar();
-            Splash.mostrar(1500, () -> VentanaPrincipal.abrir());
+            Splash.iniciar(VentanaPrincipal::abrir);
         });
     }
 }

@@ -63,6 +63,28 @@ final class VinculosEnEditor extends MouseAdapter {
         return Vinculos.en(editor.getStyledDocument(), pos);
     }
 
+    /** Posición de la llamada de nota al pie que está bajo el mouse, o -1. */
+    static int notaEn(javax.swing.JTextPane editor, java.awt.Point punto) {
+        int pos = editor.viewToModel2D(punto);
+        javax.swing.text.StyledDocument doc = editor.getStyledDocument();
+        for (int candidato : new int[] {pos, pos - 1}) {
+            if (word.documento.NotasAlPie.textoEn(doc, candidato) == null) {
+                continue;
+            }
+            try {
+                java.awt.Rectangle lugar = editor.modelToView2D(candidato).getBounds();
+                java.awt.Rectangle despues = editor.modelToView2D(candidato + 1).getBounds();
+                if (lugar.y == despues.y && punto.x >= lugar.x - 2 && punto.x <= despues.x + 2
+                        && punto.y >= lugar.y && punto.y <= lugar.y + lugar.height) {
+                    return candidato;
+                }
+            } catch (BadLocationException ex) {
+                return -1;
+            }
+        }
+        return -1;
+    }
+
     @Override
     public void mouseMoved(MouseEvent e) {
         String vinculo = vinculoEn(e.getPoint());
@@ -70,6 +92,14 @@ final class VinculosEnEditor extends MouseAdapter {
         if (vinculo != null) {
             String destino = vinculo.startsWith("#") ? "Ir a \"" + vinculo.substring(1) + "\"" : vinculo;
             ayuda = "<html>" + escapar(destino) + "<br><b>Ctrl+clic</b> para seguir el vínculo</html>";
+        } else {
+            int nota = notaEn(editor, e.getPoint());
+            if (nota >= 0) {
+                javax.swing.text.StyledDocument doc = editor.getStyledDocument();
+                ayuda = "<html><b>Nota " + word.documento.NotasAlPie.numero(doc, nota) + ":</b> "
+                        + escapar(word.documento.NotasAlPie.textoEn(doc, nota))
+                        + "<br>Doble clic para cambiarla</html>";
+            }
         }
         if (!java.util.Objects.equals(ayuda, editor.getToolTipText())) {
             editor.setToolTipText(ayuda);

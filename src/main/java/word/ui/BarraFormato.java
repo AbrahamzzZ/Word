@@ -35,6 +35,7 @@ import javax.swing.UIManager;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.StyledEditorKit;
+import word.documento.BordesParrafo;
 import word.documento.EdicionTexto;
 import word.documento.Espaciado;
 import word.documento.Estilo;
@@ -129,6 +130,7 @@ final class BarraFormato extends JPanel {
     BarraFormato(Consumer<Runnable> comoUnaEdicion) {
         super(new WrapLayout(FlowLayout.LEFT, 0, 2));
         this.comoUnaEdicion = comoUnaEdicion;
+        putClientProperty(TablasEnEditor.CONSERVA_CELDA, true); // elegir una letra no cierra la celda que se escribe
         setBorder(BorderFactory.createCompoundBorder(
                 Tema.borde(0, 0, 1, 0),
                 BorderFactory.createEmptyBorder(2, 6, 2, 6)));
@@ -212,7 +214,8 @@ final class BarraFormato extends JPanel {
                         boton("Disminuir sangría", Iconos.sangria(false), e -> cambiarSangria(-Listas.SANGRIA)),
                         boton("Aumentar sangría", Iconos.sangria(true), e -> cambiarSangria(Listas.SANGRIA)),
                         separadorVertical(),
-                        botonInterlineado()),
+                        botonInterlineado(),
+                        botonBordes()),
                 fila(alineaciones)));
 
         // --- Estilos
@@ -229,7 +232,26 @@ final class BarraFormato extends JPanel {
         for (JToggleButton boton : estilos) {
             boton.setPreferredSize(new Dimension(ancho, boton.getPreferredSize().height));
         }
-        add(grupo("Estilos", fila(estilos[0], estilos[1]), fila(estilos[2], estilos[3])));
+        JPanel cuadro = new JPanel(new GridLayout(2, 1, 0, 2));
+        cuadro.setOpaque(false);
+        cuadro.add(fila(estilos[0], estilos[1]));
+        cuadro.add(fila(estilos[2], estilos[3]));
+        JPanel conExtras = new JPanel(new BorderLayout(4, 0));
+        conExtras.setOpaque(false);
+        conExtras.add(cuadro, BorderLayout.CENTER);
+        conExtras.add(extrasEstilos, BorderLayout.EAST);
+        extrasEstilos.setOpaque(false);
+        add(grupo("Estilos", conExtras));
+    }
+
+    /** Botones del grupo "Estilos" que pone la ventana (numerar títulos, modificar estilos). */
+    private final JPanel extrasEstilos = new JPanel(new GridLayout(0, 1, 0, 2));
+
+    /** Agrega un botón chico a la derecha de los estilos. */
+    void agregarAEstilos(AbstractButton boton) {
+        estiloBoton(boton);
+        boton.setHorizontalAlignment(SwingConstants.LEFT);
+        extrasEstilos.add(boton);
     }
 
     @Override
@@ -260,7 +282,7 @@ final class BarraFormato extends JPanel {
      * Agrega un grupo de botones grandes (ícono arriba y texto abajo), para
      * acciones que vienen de la ventana, como "Imagen" o "Buscar".
      */
-    void agregarGrupo(String titulo, Action... acciones) {
+    JPanel agregarGrupo(String titulo, Action... acciones) {
         JPanel botones = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
         botones.setOpaque(false);
         for (Action accion : acciones) {
@@ -272,7 +294,9 @@ final class BarraFormato extends JPanel {
             boton.setPreferredSize(new Dimension(Math.max(64, boton.getPreferredSize().width), 56));
             botones.add(boton);
         }
-        add(grupo(titulo, botones));
+        JPanel grupo = grupo(titulo, botones);
+        add(grupo);
+        return grupo;
     }
 
     // ---------------------------------------------------------- construcción
@@ -443,6 +467,87 @@ final class BarraFormato extends JPanel {
         return boton;
     }
 
+    /** Botón con el menú de bordes y sombreado del párrafo, y la línea horizontal. */
+    private JButton botonBordes() {
+        JPopupMenu menu = Tema.seguir(new JPopupMenu());
+        ButtonGroup grupo = new ButtonGroup();
+        Map<BordesParrafo.Borde, JRadioButtonMenuItem> opciones = new LinkedHashMap<>();
+        String[] nombres = {"Sin borde", "Cuadro alrededor del párrafo", "Línea debajo del párrafo"};
+        for (BordesParrafo.Borde borde : BordesParrafo.Borde.values()) {
+            JRadioButtonMenuItem opcion = new JRadioButtonMenuItem(nombres[borde.ordinal()]);
+            opcion.addActionListener(e -> enParrafos((doc, inicio, fin) ->
+                    BordesParrafo.ponerBorde(doc, inicio, fin, borde)));
+            grupo.add(opcion);
+            menu.add(opcion);
+            opciones.put(borde, opcion);
+        }
+        menu.addSeparator();
+        javax.swing.JMenu sombreado = new javax.swing.JMenu("Sombreado");
+        Object[][] colores = {
+                {"Gris claro", new Color(0xEDEDED)}, {"Azul claro", new Color(0xDDEBF7)},
+                {"Verde claro", new Color(0xE2EFDA)}, {"Amarillo claro", new Color(0xFFF2CC)},
+                {"Naranja claro", new Color(0xFCE4D6)}};
+        for (Object[] c : colores) {
+            JMenuItem item = new JMenuItem((String) c[0], Iconos.color((Color) c[1], 14));
+            item.addActionListener(e -> enParrafos((doc, inicio, fin) ->
+                    BordesParrafo.sombrear(doc, inicio, fin, (Color) c[1])));
+            sombreado.add(item);
+        }
+        JMenuItem otro = new JMenuItem("Más colores...");
+        otro.addActionListener(e -> {
+            Color elegido = javax.swing.JColorChooser.showDialog(this, "Sombreado del párrafo", Color.WHITE);
+            if (elegido != null) {
+                enParrafos((doc, inicio, fin) -> BordesParrafo.sombrear(doc, inicio, fin, elegido));
+            }
+        });
+        sombreado.add(otro);
+        JMenuItem sinColor = new JMenuItem("Sin sombreado");
+        sinColor.addActionListener(e -> enParrafos((doc, inicio, fin) -> BordesParrafo.sombrear(doc, inicio, fin, null)));
+        sombreado.add(sinColor);
+        menu.add(sombreado);
+        menu.addSeparator();
+        JMenuItem linea = new JMenuItem("Insertar línea horizontal");
+        linea.addActionListener(e -> insertarLineaHorizontal());
+        menu.add(linea);
+        menu.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {
+            @Override
+            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
+                grupo.clearSelection();
+                opciones.get(BordesParrafo.borde(parrafoActual())).setSelected(true);
+            }
+
+            @Override
+            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {
+            }
+
+            @Override
+            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {
+            }
+        });
+        JButton boton = new JButton(Iconos.bordesParrafo());
+        boton.setToolTipText("Bordes, sombreado y línea horizontal");
+        estiloBoton(boton);
+        boton.addActionListener(e -> menu.show(boton, 0, boton.getHeight()));
+        return boton;
+    }
+
+    private void insertarLineaHorizontal() {
+        if (editor == null || !editor.isEditable()) {
+            return;
+        }
+        int[] cursor = {-1};
+        comoUnaEdicion.accept(() -> {
+            try {
+                editor.replaceSelection("");
+                cursor[0] = BordesParrafo.insertarLinea(editor.getStyledDocument(), editor.getCaretPosition());
+            } catch (javax.swing.text.BadLocationException ex) {
+                throw new IllegalStateException(ex);
+            }
+        });
+        editor.setCaretPosition(Math.min(cursor[0], editor.getDocument().getLength()));
+        editor.requestFocusInWindow();
+    }
+
     /** 1 → "1,0"; 1.15 → "1,15"; 2.5 → "2,5". */
     private static String formatoMultiplo(float multiplo) {
         String texto = String.format(java.util.Locale.ROOT, "%.2f", multiplo).replaceAll("0$", "");
@@ -608,7 +713,7 @@ final class BarraFormato extends JPanel {
         }
         enParrafos(estilo::aplicar);
         // Lo que se escriba a continuación también lleva el estilo.
-        editor.getInputAttributes().addAttributes(estilo.formatoDeLetra());
+        editor.getInputAttributes().addAttributes(estilo.formatoDeLetra(editor.getDocument()));
     }
 
     /**

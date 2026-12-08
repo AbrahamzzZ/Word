@@ -147,7 +147,7 @@ final class BarraEstado extends JPanel {
             return;
         }
         StyledDocument doc = editor.getStyledDocument();
-        String texto = EdicionTexto.textoCompleto(doc);
+        String texto = word.documento.Tablas.textoPlano(doc); // con el texto de las celdas
         String resumen = describir(texto);
 
         int inicio = editor.getSelectionStart();

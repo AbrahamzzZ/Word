@@ -43,11 +43,21 @@ final class EditorKitConZoom extends StyledEditorKit {
     @Override
     protected void createInputAttributes(Element elemento, javax.swing.text.MutableAttributeSet atributos) {
         super.createInputAttributes(elemento, atributos);
+        atributos.removeAttribute(word.documento.Tablas.ATRIBUTO); // lo que se escribe no es parte de la tabla
+        word.documento.NotasAlPie.quitarLlamada(atributos); // lo que se escribe después de una nota es texto común
         if (word.documento.Vinculos.direccion(atributos) != null) {
             atributos.removeAttribute(word.documento.Vinculos.ATRIBUTO);
             atributos.removeAttribute(StyleConstants.Underline);
             atributos.removeAttribute(StyleConstants.Foreground);
         }
+    }
+
+    /** El salto de línea que cierra el párrafo de una fila de tabla. */
+    private static boolean esSaltoDeFila(Element elemento) {
+        Element parrafo = elemento.getParentElement();
+        return parrafo != null && elemento.isLeaf() && word.documento.Tablas.fila(elemento.getAttributes()) == null
+                && elemento.getDocument() instanceof javax.swing.text.StyledDocument doc
+                && word.documento.Tablas.posicionDeFila(doc, parrafo) >= 0;
     }
 
     /** Igual que la fábrica de {@link StyledEditorKit}, pero con {@link VistaTexto} para el texto. */
@@ -59,13 +69,22 @@ final class EditorKitConZoom extends StyledEditorKit {
                 return new VistasPaginadas.Parrafo(elemento, () -> zoom);
             }
             if (AbstractDocument.SectionElementName.equals(tipo)) {
-                return new VistasPaginadas.Seccion(elemento);
+                return new VistasPaginadas.Seccion(elemento, () -> zoom);
+            }
+            if (word.documento.Tablas.ELEMENTO.equals(tipo)) {
+                return new VistaFila(elemento, () -> zoom);
+            }
+            if (esSaltoDeFila(elemento)) {
+                return new VistaFila.SaltoDeFila(elemento);
             }
             if (StyleConstants.ComponentElementName.equals(tipo)) {
                 return new ComponentView(elemento);
             }
             if (StyleConstants.IconElementName.equals(tipo)) {
                 return new VistaImagen(elemento);
+            }
+            if (word.documento.NotasAlPie.texto(elemento.getAttributes()) != null) {
+                return new VistaNota(elemento, () -> zoom);
             }
             return new VistaTexto(elemento);
         }

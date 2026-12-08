@@ -30,6 +30,8 @@ final class PanelDocumento extends JPanel {
     static final int ZOOM_MINIMO = 50;
     static final int ZOOM_MAXIMO = 300;
     static final int PASO_ZOOM = 10;
+    /** Letra base del documento (y de las celdas de las tablas). */
+    static final Font FUENTE = new Font(word.documento.Tablas.FUENTE, Font.PLAIN, word.documento.Tablas.TAMANIO);
 
     /** Identifica la copia de seguridad de este documento. */
     final String id = UUID.randomUUID().toString();
@@ -39,6 +41,9 @@ final class PanelDocumento extends JPanel {
     private final UndoManager historial = new UndoManager();
     private final PanelHoja panelHoja = new PanelHoja(editor, this::aplicarEscala);
     private final CorrectorOrtografico corrector;
+    private final TablasEnEditor tablas;
+    private final JScrollPane scroll;
+    private final Regla regla;
     private final Consumer<PanelDocumento> alCambiar;
 
     private Path archivo;
@@ -55,16 +60,19 @@ final class PanelDocumento extends JPanel {
         @Override
         public void insertUpdate(DocumentEvent e) {
             alCambiar.accept(PanelDocumento.this);
+            renumerarTitulos();
         }
 
         @Override
         public void removeUpdate(DocumentEvent e) {
             alCambiar.accept(PanelDocumento.this);
+            renumerarTitulos();
         }
 
         @Override
         public void changedUpdate(DocumentEvent e) {
             alCambiar.accept(PanelDocumento.this);
+            renumerarTitulos();
         }
     };
 
@@ -89,12 +97,17 @@ final class PanelDocumento extends JPanel {
         this.alCambiar = alCambiar;
 
         editor.setEditorKit(kitConZoom);
-        editor.setFont(new Font("Calibri", Font.PLAIN, 14));
+        editor.setFont(FUENTE);
         corrector = new CorrectorOrtografico(editor, this::ejecutarComoUnaEdicion);
         AjusteDeImagenes.instalar(editor, kitConZoom::getZoom, this::ejecutarComoUnaEdicion);
         VinculosEnEditor.instalar(editor);
+        AutocorreccionEnEditor.instalar(editor, this::ejecutarComoUnaEdicion);
+        tablas = TablasEnEditor.instalar(editor, kitConZoom::getZoom, this::ejecutarComoUnaEdicion,
+                this::abrirEdicionAgrupada, this::cerrarEdicionAgrupada);
 
-        JScrollPane scroll = new JScrollPane(panelHoja);
+        scroll = new JScrollPane(panelHoja);
+        regla = new Regla(editor, kitConZoom::getZoom, this::ejecutarComoUnaEdicion);
+        scroll.setColumnHeaderView(regla);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         editor.addMouseWheelListener(e -> {
@@ -115,6 +128,16 @@ final class PanelDocumento extends JPanel {
 
     StyledDocument documento() {
         return editor.getStyledDocument();
+    }
+
+    TablasEnEditor tablas() {
+        return tablas;
+    }
+
+    /** Muestra u oculta la regla sobre la hoja. */
+    void setReglaVisible(boolean visible) {
+        scroll.setColumnHeaderView(visible ? regla : null);
+        scroll.revalidate();
     }
 
     CorrectorOrtografico corrector() {
@@ -153,6 +176,9 @@ final class PanelDocumento extends JPanel {
         anterior.removeDocumentListener(oyenteCambios);
         anterior.removeUndoableEditListener(oyenteDeshacer);
 
+        if (doc instanceof javax.swing.text.AbstractDocument abstracto) {
+            abstracto.setDocumentFilter(new word.documento.Tablas.Proteccion()); // el texto no se mezcla con las tablas
+        }
         editor.setStyledDocument(doc);
         doc.addDocumentListener(oyenteCambios);
         doc.addUndoableEditListener(oyenteDeshacer);
@@ -200,6 +226,7 @@ final class PanelDocumento extends JPanel {
     }
 
     void deshacer() {
+        tablas.cerrar(true); // lo escrito en la celda pasa a ser una edición más
         if (historial.canUndo()) {
             historial.undo();
             marcarModificado(true);
@@ -207,6 +234,7 @@ final class PanelDocumento extends JPanel {
     }
 
     void rehacer() {
+        tablas.cerrar(true);
         if (historial.canRedo()) {
             historial.redo();
             marcarModificado(true);
@@ -215,12 +243,40 @@ final class PanelDocumento extends JPanel {
 
     /** Ejecuta {@code operacion} de forma que "Deshacer" la revierta en un solo paso. */
     void ejecutarComoUnaEdicion(Runnable operacion) {
+        if (edicionAgrupada != null) {
+            // Ya hay un grupo abierto (se está escribiendo una celda): va dentro de ese.
+            try {
+                operacion.run();
+            } finally {
+                alCambiar.accept(this);
+            }
+            return;
+        }
         CompoundEdit grupo = new CompoundEdit();
         edicionAgrupada = grupo;
         try {
             operacion.run();
         } finally {
             edicionAgrupada = null;
+            grupo.end();
+            if (grupo.isSignificant()) {
+                historial.addEdit(grupo);
+            }
+            alCambiar.accept(this);
+        }
+    }
+
+    /** Desde ahora, las ediciones se juntan en una sola hasta {@link #cerrarEdicionAgrupada}. */
+    private void abrirEdicionAgrupada() {
+        if (edicionAgrupada == null) {
+            edicionAgrupada = new CompoundEdit();
+        }
+    }
+
+    private void cerrarEdicionAgrupada() {
+        CompoundEdit grupo = edicionAgrupada;
+        edicionAgrupada = null;
+        if (grupo != null) {
             grupo.end();
             if (grupo.isSignificant()) {
                 historial.addEdit(grupo);
@@ -259,6 +315,29 @@ final class PanelDocumento extends JPanel {
         nuevo.aplicarA(documento());
         marcarModificado(true);
         panelHoja.repaint();
+    }
+
+    /** Activa o apaga la numeración de los títulos (1, 1.1, 1.1.1). */
+    void setTitulosNumerados(boolean activa) {
+        if (activa == word.documento.NumeracionTitulos.activa(documento())) {
+            return;
+        }
+        word.documento.NumeracionTitulos.setActiva(documento(), activa);
+        marcarModificado(true);
+        recrearVistas(); // los títulos reservan lugar para el número
+        alCambiar.accept(this);
+    }
+
+    /**
+     * Un cambio en un título puede cambiar el número de los que siguen, y
+     * uno en el texto puede llevar notas al pie a otra hoja.
+     */
+    private void renumerarTitulos() {
+        StyledDocument doc = documento();
+        if (word.documento.NumeracionTitulos.activa(doc)
+                || word.documento.NotasAlPie.hay(doc, 0, doc.getLength())) {
+            editor.repaint();
+        }
     }
 
     /** La hoja pide dibujar el texto con otra escala (por el zoom o el ancho de la ventana). */

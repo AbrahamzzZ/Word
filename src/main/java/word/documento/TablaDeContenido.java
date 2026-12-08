@@ -93,6 +93,14 @@ public final class TablaDeContenido {
     public static int actualizar(StyledDocument doc, int posicion, IntUnaryOperator paginaDe, float anchoTexto)
             throws BadLocationException {
         List<Entrada> titulos = titulos(doc);
+        // Con los títulos numerados, cada entrada lleva el número delante ("1.2 Alcance").
+        List<String> prefijos = new ArrayList<>();
+        java.util.Map<Element, String> numeros = NumeracionTitulos.activa(doc)
+                ? NumeracionTitulos.numeros(doc) : java.util.Map.of();
+        for (Entrada titulo : titulos) {
+            String numero = numeros.get(doc.getParagraphElement(titulo.posicion()));
+            prefijos.add(numero == null ? "" : numero + " ");
+        }
         // La tabla usa la letra de los títulos (si no, quedaría con la letra por defecto del editor).
         javax.swing.text.AttributeSet deTitulo = titulos.isEmpty() ? null
                 : doc.getCharacterElement(titulos.get(0).posicion()).getAttributes();
@@ -117,15 +125,18 @@ public final class TablaDeContenido {
         }
         // Ahora en "inicio" hay un párrafo vacío donde se escribe la tabla.
         StringBuilder lineas = new StringBuilder(TITULO);
-        for (Entrada titulo : titulos) {
-            lineas.append('\n').append(titulo.texto()).append('\t').append(paginaDe.applyAsInt(titulo.posicion()));
+        for (int i = 0; i < titulos.size(); i++) {
+            Entrada titulo = titulos.get(i);
+            lineas.append('\n').append(prefijos.get(i)).append(titulo.texto()).append('\t')
+                    .append(paginaDe.applyAsInt(titulo.posicion()));
         }
         doc.insertString(inicio, lineas.toString(), null);
-        darFormato(doc, inicio, titulos, anchoTexto, familia);
+        darFormato(doc, inicio, titulos, prefijos, anchoTexto, familia);
         return inicio;
     }
 
-    private static void darFormato(StyledDocument doc, int inicio, List<Entrada> titulos, float anchoTexto,
+    private static void darFormato(StyledDocument doc, int inicio, List<Entrada> titulos, List<String> prefijos,
+                                   float anchoTexto,
                                    String familia) {
         Element raiz = doc.getDefaultRootElement();
         int indice = raiz.getElementIndex(inicio);
@@ -168,7 +179,8 @@ public final class TablaDeContenido {
             // El texto de la entrada lleva al título (Ctrl+clic), sin verse como vínculo.
             SimpleAttributeSet vinculo = new SimpleAttributeSet();
             vinculo.addAttribute(Vinculos.ATRIBUTO, "#" + titulo.texto());
-            doc.setCharacterAttributes(linea.getStartOffset(), titulo.texto().length(), vinculo, false);
+            int corrido = prefijos.get(i).length();
+            doc.setCharacterAttributes(linea.getStartOffset() + corrido, titulo.texto().length(), vinculo, false);
         }
     }
 
@@ -187,7 +199,17 @@ public final class TablaDeContenido {
         int inicio = parrafo.getStartOffset();
         int fin = Math.min(parrafo.getEndOffset(), doc.getLength() + 1) - 1;
         try {
-            return fin > inicio ? doc.getText(inicio, fin - inicio) : "";
+            if (fin <= inicio) {
+                return "";
+            }
+            StringBuilder texto = new StringBuilder(doc.getText(inicio, fin - inicio));
+            // Las llamadas de notas al pie no son parte del título.
+            for (int i = texto.length() - 1; i >= 0; i--) {
+                if (NotasAlPie.textoEn(doc, inicio + i) != null) {
+                    texto.deleteCharAt(i);
+                }
+            }
+            return texto.toString();
         } catch (BadLocationException e) {
             throw new IllegalStateException(e);
         }

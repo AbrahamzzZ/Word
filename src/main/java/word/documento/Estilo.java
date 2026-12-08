@@ -85,6 +85,11 @@ public enum Estilo {
         return a;
     }
 
+    /** Formato de letra del estilo en {@code doc} (con los cambios que se le hayan hecho al estilo). */
+    public SimpleAttributeSet formatoDeLetra(javax.swing.text.Document doc) {
+        return EstilosPropios.formato(doc, this).letra();
+    }
+
     /** Estilo de un párrafo según su atributo; Normal si no tiene. */
     public static Estilo de(AttributeSet parrafo) {
         Object valor = parrafo.getAttribute(ATRIBUTO);
@@ -112,14 +117,15 @@ public enum Estilo {
 
     /** Aplica este estilo a todos los párrafos que toca el rango [inicio, fin]. */
     public void aplicar(StyledDocument doc, int inicio, int fin) {
+        EstilosPropios.Formato formato = EstilosPropios.formato(doc, this);
         for (Element parrafo : Listas.parrafosEnRango(doc, inicio, fin)) {
             int desde = parrafo.getStartOffset();
             int largo = Math.min(parrafo.getEndOffset(), doc.getLength() + 1) - desde;
-            doc.setCharacterAttributes(desde, largo, formatoDeLetra(), false);
+            doc.setCharacterAttributes(desde, largo, formato.letra(), false);
 
             SimpleAttributeSet formatoParrafo = new SimpleAttributeSet();
-            StyleConstants.setSpaceAbove(formatoParrafo, espacioAntes);
-            StyleConstants.setSpaceBelow(formatoParrafo, espacioDespues);
+            StyleConstants.setSpaceAbove(formatoParrafo, formato.antes());
+            StyleConstants.setSpaceBelow(formatoParrafo, formato.despues());
             if (esTitulo()) {
                 formatoParrafo.addAttribute(ATRIBUTO, nombre);
                 doc.setParagraphAttributes(desde, 0, formatoParrafo, false);

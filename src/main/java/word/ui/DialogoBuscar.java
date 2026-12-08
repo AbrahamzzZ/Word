@@ -54,6 +54,7 @@ final class DialogoBuscar extends JDialog {
     private final JTextField campoBuscar = new JTextField(24);
     private final JTextField campoReemplazo = new JTextField(24);
     private final JCheckBox distinguirMayusculas = new JCheckBox("Coincidir mayúsculas y minúsculas");
+    private final JCheckBox palabraCompleta = new JCheckBox("Solo palabras completas");
     private final JLabel resultado = new JLabel(" ");
 
     private final List<Object> marcas = new ArrayList<>();
@@ -120,8 +121,9 @@ final class DialogoBuscar extends JDialog {
         agregar(panel, anterior, 2, 1);
         agregar(panel, distinguirMayusculas, 1, 2);
         agregar(panel, reemplazar, 2, 2);
+        agregar(panel, palabraCompleta, 1, 3);
         resultado.setForeground(UIManager.getColor("Label.disabledForeground"));
-        agregar(panel, resultado, 1, 3);
+        agregar(panel, resultado, 1, 4);
         agregar(panel, reemplazarTodo, 2, 3);
         agregar(panel, cerrar, 2, 4);
         setContentPane(panel);
@@ -142,6 +144,8 @@ final class DialogoBuscar extends JDialog {
             }
         });
         distinguirMayusculas.addActionListener(e -> buscarTodas());
+        palabraCompleta.addActionListener(e -> buscarTodas());
+        palabraCompleta.setToolTipText("Por ejemplo, \"sol\" no encuentra \"soldado\"");
         getRootPane().setDefaultButton(siguiente);
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
                 .put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "cerrar");
@@ -231,7 +235,8 @@ final class DialogoBuscar extends JDialog {
 
     private void buscarTodas() {
         limpiarMarcas();
-        coincidencias = EdicionTexto.buscar(documento(), campoBuscar.getText(), distinguirMayusculas.isSelected());
+        coincidencias = EdicionTexto.buscar(documento(), campoBuscar.getText(), distinguirMayusculas.isSelected(),
+                palabraCompleta.isSelected());
         Highlighter resaltador = editor.getHighlighter();
         int largo = campoBuscar.getText().length();
         try {
@@ -336,7 +341,8 @@ final class DialogoBuscar extends JDialog {
         }
         int[] cantidad = new int[1];
         comoUnaEdicion.accept(() -> cantidad[0] = EdicionTexto.reemplazar(
-                documento(), buscado, campoReemplazo.getText(), distinguirMayusculas.isSelected()));
+                documento(), buscado, campoReemplazo.getText(), distinguirMayusculas.isSelected(),
+                palabraCompleta.isSelected()));
         rebuscar.stop();
         buscarTodas();
         resultado.setText(cantidad[0] == 0 ? "No se encontró."

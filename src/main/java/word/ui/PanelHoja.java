@@ -245,12 +245,13 @@ final class PanelHoja extends JPanel implements Scrollable {
             int arriba = y + m.arriba() / 2 + centrado;
             int abajo = y + m.alto() - m.abajo() / 2 + centrado;
 
-            String encabezado = encabezadoPie.encabezado();
+            EncabezadoPie.Textos textos = encabezadoPie.textos(pagina);
+            String encabezado = textos.encabezado();
             if (!encabezado.isEmpty()) {
                 g2.drawString(encabezado, (izquierda + derecha - fm.stringWidth(encabezado)) / 2, arriba);
             }
-            String pie = encabezadoPie.pie();
-            String numero = encabezadoPie.numeracion().texto(pagina, total);
+            String pie = textos.pie();
+            String numero = encabezadoPie.numero(pagina, total);
             if (!pie.isEmpty() && !numero.isEmpty()) {
                 g2.drawString(pie, izquierda, abajo);
                 g2.drawString(numero, derecha - fm.stringWidth(numero), abajo);
